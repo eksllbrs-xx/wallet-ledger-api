@@ -19,8 +19,9 @@ jobs:
           java-version: "21"
           cache: maven
       # Integration tests start PostgreSQL with Testcontainers; the runner already has Docker.
+      # The runner's own Maven is used: the wrapper's download of Maven failed on GitHub runners.
       - name: Build and test
-        run: ./mvnw -B verify
+        run: mvn -B verify
 
   docker:
     runs-on: ubuntu-latest

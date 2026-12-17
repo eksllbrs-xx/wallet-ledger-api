@@ -1,13 +1,12 @@
 # syntax=docker/dockerfile:1
 
-# ---- build: compile and package with the Maven wrapper ----
-FROM eclipse-temurin:21-jdk AS build
+# ---- build: compile and package (the official Maven image, so nothing is downloaded to get Maven) ----
+FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /src
-COPY .mvn/ .mvn/
-COPY mvnw pom.xml ./
-RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q dependency:go-offline
+COPY pom.xml ./
+RUN --mount=type=cache,target=/root/.m2 mvn -B -q dependency:go-offline
 COPY src/ src/
-RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q package -DskipTests \
+RUN --mount=type=cache,target=/root/.m2 mvn -B -q package -DskipTests \
     && java -Djarmode=tools -jar target/wallet-ledger-api-*.jar extract --layers --launcher --destination /extracted
 
 # ---- runtime: JRE only, non-root, one layer per dependency group ----
