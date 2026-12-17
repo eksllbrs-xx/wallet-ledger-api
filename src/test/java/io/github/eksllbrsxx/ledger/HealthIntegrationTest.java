@@ -2,46 +2,49 @@ package io.github.eksllbrsxx.ledger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.eksllbrsxx.ledger.support.IntegrationTest;
+import io.github.eksllbrsxx.ledger.support.TestApi;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.context.annotation.Import;
-import org.springframework.web.client.RestClient;
 
-@Import(TestcontainersConfiguration.class)
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@IntegrationTest
 class HealthIntegrationTest {
 
     @LocalServerPort
     int port;
 
-    private RestClient http() {
-        return RestClient.builder().baseUrl("http://localhost:" + port)
-                .defaultStatusHandler(status -> true, (request, response) -> { }) // read error bodies instead of throwing
-                .build();
+    TestApi api;
+
+    @BeforeEach
+    void setUp() {
+        api = new TestApi(port);
     }
 
     @Test
-    void readiness_checks_the_database_and_reports_up() {
-        var response = http().get().uri("/actuator/health/readiness").retrieve().toEntity(String.class);
+    void readiness_checks_the_database_and_reports_up_without_signing_in() {
+        var response = api.get("/actuator/health/readiness");
 
-        assertThat(response.getStatusCode().value()).isEqualTo(200);
-        assertThat(response.getBody()).contains("\"status\":\"UP\"");
+        assertThat(response.status()).isEqualTo(200);
+        assertThat(response.body()).contains("\"status\":\"UP\"");
     }
 
     @Test
-    void an_unknown_route_is_a_problem_details_404() {
-        var response = http().get().uri("/api/nothing-here").retrieve().toEntity(String.class);
+    void an_unknown_route_is_a_problem_details_404_once_signed_in() {
+        var anonymous = api.get("/api/nothing-here");
+        var signedIn = api.newCustomer().get("/api/nothing-here");
 
-        assertThat(response.getStatusCode().value()).isEqualTo(404);
-        assertThat(response.getHeaders().getContentType()).hasToString("application/problem+json");
+        assertThat(anonymous.status()).isEqualTo(401); // nothing about the API is revealed before signing in
+        assertThat(signedIn.status()).isEqualTo(404);
+        assertThat(signedIn.headers().getContentType()).hasToString("application/problem+json");
     }
 
     @Test
-    void the_openapi_document_is_served() {
-        var response = http().get().uri("/v3/api-docs").retrieve().toEntity(String.class);
+    void the_openapi_document_and_swagger_ui_are_public() {
+        var document = api.get("/v3/api-docs");
 
-        assertThat(response.getStatusCode().value()).isEqualTo(200);
-        assertThat(response.getBody()).contains("\"openapi\"");
+        assertThat(document.status()).isEqualTo(200);
+        assertThat(document.body()).contains("\"openapi\"", "/api/wallets");
+        assertThat(api.get("/swagger-ui/index.html").status()).isEqualTo(200);
     }
 }

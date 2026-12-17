@@ -35,3 +35,16 @@ springdoc:
 
 server:
   shutdown: graceful
+
+ledger:
+  jwt:
+    signing-key: ${LEDGER_JWT_SIGNING_KEY:} # required, at least 32 bytes; the app won't start without it
+    access-token-lifetime: 60m
+    issuer: wallet-ledger-api
+  auth:
+    rate-limit:
+      permits: 10
+      window: 1m
+  seed-admin: # optional; creates this admin at startup if missing
+    email: ${LEDGER_SEED_ADMIN_EMAIL:}
+    password: ${LEDGER_SEED_ADMIN_PASSWORD:}
