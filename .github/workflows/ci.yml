@@ -40,7 +40,14 @@ jobs:
           docker run -d --name api --network ledger -p 8080:8080 \
             -e SPRING_DATASOURCE_URL=jdbc:postgresql://pg:5432/ledger \
             -e SPRING_DATASOURCE_USERNAME=ledger -e SPRING_DATASOURCE_PASSWORD=ci-only-password \
+            -e LEDGER_JWT_SIGNING_KEY=ci-only-signing-key-not-a-secret-0123456789 \
             wallet-ledger-api:ci
-          for i in $(seq 1 60); do curl -fs localhost:8080/actuator/health/readiness && exit 0; sleep 1; done
-          docker logs api
-          exit 1
+          for i in $(seq 1 60); do curl -fs localhost:8080/actuator/health/readiness && break; sleep 1; done
+          curl -fs localhost:8080/actuator/health/readiness || { docker logs api; exit 1; }
+          # A customer can register, sign in and open a wallet.
+          curl -fs -X POST localhost:8080/api/auth/register -H 'Content-Type: application/json' \
+            -d '{"email":"smoke@example.com","password":"smoke-test-password","fullName":"Smoke Test"}'
+          TOKEN=$(curl -fs -X POST localhost:8080/api/auth/login -H 'Content-Type: application/json' \
+            -d '{"email":"smoke@example.com","password":"smoke-test-password"}' | jq -r .accessToken)
+          curl -fs -X POST localhost:8080/api/wallets -H "Authorization: Bearer $TOKEN" \
+            -H 'Content-Type: application/json' -d '{"name":"Smoke"}' | jq -e '.balance == "0.00"'
