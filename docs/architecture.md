@@ -110,27 +110,32 @@ docs/              # requirements, architecture, decisions
 
 Packages are by feature, not by layer, so everything about transfers sits together. The domain types (`Money`, `JournalEntry`) are plain Java with no Spring, so they are unit-tested without a container.
 
-## 6. API (planned)
+## 6. API
 
-| Method | Path | Role | Purpose |
-|---|---|---|---|
-| POST | `/api/auth/register` · `/api/auth/login` | public | Sign up, sign in (rate-limited) |
-| GET · POST | `/api/wallets` | customer | List own wallets / open a wallet |
-| GET | `/api/wallets/{id}` · `/api/wallets/{id}/statement?from&to&page` | owner / admin | Balance / statement with running balance |
-| POST | `/api/wallets/{id}/top-ups` · `/api/wallets/{id}/withdrawals` | owner | Simulated cash-in / cash-out (Idempotency-Key) |
-| POST | `/api/transfers` | customer | Transfer between wallets (Idempotency-Key) |
-| GET | `/api/entries/{id}` | owner / admin | One journal entry with its postings |
-| POST | `/api/admin/wallets/{id}/freeze` · `/unfreeze` | admin | Freeze / unfreeze, with a reason |
-| POST | `/api/admin/entries/{id}/reverse` | admin | Reverse a transfer (Idempotency-Key) |
-| POST · GET | `/api/admin/reconciliations` | admin | Run a check now / list reports |
-| GET | `/actuator/health` · `/actuator/health/readiness` | public | Liveness / readiness |
+✅ available now · ⏳ planned for a later step
+
+| | Method | Path | Role | Purpose |
+|---|---|---|---|---|
+| ✅ | POST | `/api/auth/register` · `/api/auth/login` | public | Sign up, sign in (rate-limited per client address) |
+| ✅ | GET | `/api/auth/me` | signed in | The signed-in user |
+| ✅ | GET · POST | `/api/wallets` | customer | List own wallets / open a wallet (at most 5) |
+| ✅ | GET | `/api/wallets/{id}` · `/api/wallets/{id}/status-changes` | owner / admin | Wallet with balance / freeze and unfreeze history |
+| ⏳ | GET | `/api/wallets/{id}/statement?from&to&page` | owner / admin | Statement with running balance |
+| ⏳ | POST | `/api/wallets/{id}/top-ups` · `/api/wallets/{id}/withdrawals` | owner | Simulated cash-in / cash-out (Idempotency-Key) |
+| ⏳ | POST | `/api/transfers` | customer | Transfer between wallets (Idempotency-Key) |
+| ⏳ | GET | `/api/entries/{id}` | owner / admin | One journal entry with its postings |
+| ✅ | GET | `/api/admin/wallets?status&page&pageSize` | admin | All wallets, paged, optionally by status |
+| ✅ | POST | `/api/admin/wallets/{id}/freeze` · `/unfreeze` | admin | Freeze / unfreeze, with a reason |
+| ⏳ | POST | `/api/admin/entries/{id}/reverse` | admin | Reverse a transfer (Idempotency-Key) |
+| ⏳ | POST · GET | `/api/admin/reconciliations` | admin | Run a check now / list reports |
+| ✅ | GET | `/actuator/health` · `/actuator/health/readiness` | public | Liveness / readiness |
 
 ## 7. Development plan
 
 | Step | Milestone | Done when | Example commits |
 |---|---|---|---|
-| 1 | **Skeleton** | App starts against PostgreSQL in Compose; Flyway runs; health checks; ProblemDetails; CI green | `chore: create Spring Boot project` · `ci: build and test on push` |
-| 2 | **Auth & wallets** | Register / login with JWT, seeded admin, rate limit; open and list wallets; freeze / unfreeze with audit | `feat(auth): issue JWTs on login` · `feat(wallet): open and list wallets` |
+| 1 ✅ | **Skeleton** | App starts against PostgreSQL in Compose; Flyway runs; health checks; ProblemDetails; CI green | `chore: create Spring Boot project` · `ci: build and test on push` |
+| 2 ✅ | **Auth & wallets** | Register / login with JWT, seeded admin, rate limit; open and list wallets; freeze / unfreeze with audit | `feat(auth): issue JWTs on login` · `feat(wallet): open and list wallets` |
 | 3 | **Ledger core** | Money type, entries and postings, DB triggers, top-up and transfer with fees, idempotency, concurrency tests | `feat(ledger): post balanced journal entries` · `test: race 200 transfers between two wallets` |
 | 4 | **More movements & reading** | Withdrawals, daily limit, reversals, statements with running balance | `feat(movement): reverse a transfer once` · `feat(statement): statement with running balance` |
 | 5 | **Reconciliation & docs** | Scheduled and on-demand reconciliation, README, review | `feat(reconciliation): verify trial balance daily` · `docs: write README` |
